@@ -1,0 +1,6 @@
+streamlit
+streamlit-mic-recorder
+groq
+fastapi
+uvicorn[standard]
+supabase
