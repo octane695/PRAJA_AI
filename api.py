@@ -13,6 +13,7 @@ from uuid import UUID
 from fastapi import FastAPI, HTTPException
 from fastapi import Depends
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from groq import Groq
@@ -886,3 +887,36 @@ def track_complaint(tracking_id: str):
             status_code=502,
             detail="Tracking is temporarily unavailable."
         )
+
+
+# ==========================================
+# SERVE THE REACT PORTAL IN PRODUCTION
+# ==========================================
+
+FRONTEND_DIST = BASE_DIR / "citizen-portal" / "dist"
+
+
+def frontend_file(relative_path: str = "") -> FileResponse:
+    root = FRONTEND_DIST.resolve()
+    index_file = root / "index.html"
+    if not index_file.is_file():
+        raise HTTPException(status_code=404, detail="Frontend build is unavailable.")
+
+    candidate = (root / relative_path).resolve()
+    if candidate != root and root not in candidate.parents:
+        raise HTTPException(status_code=404, detail="File not found.")
+    if candidate.is_file():
+        return FileResponse(candidate)
+    return FileResponse(index_file)
+
+
+@app.get("/", include_in_schema=False)
+def serve_frontend_index():
+    return frontend_file()
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+def serve_frontend_route(full_path: str):
+    if full_path == "api" or full_path.startswith("api/"):
+        raise HTTPException(status_code=404, detail="API route not found.")
+    return frontend_file(full_path)
